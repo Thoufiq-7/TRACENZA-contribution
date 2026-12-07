@@ -13,6 +13,8 @@ from app.models.user import User, UserRole
 from app.models.validation_result import CheckType, Severity, ValidationResult
 from app.models.verification import Verification, VerificationStatus
 from app.schemas.dashboard import ActivityItem, AlertItem, DashboardStatsResponse, MetricsResponse, RiskDistributionItem
+from app.services.obligation_service import obligation_service
+from app.services.pipeline import pipeline_service
 
 VISIBLE = Application.status != ApplicationStatus.DRAFT
 
@@ -36,6 +38,20 @@ class DashboardService:
         now = datetime.now(timezone.utc)
         overdue = sum(1 for a in apps if a.status == ApplicationStatus.DEFICIENCY_FOUND and a.rectification_due
                       and (a.rectification_due if a.rectification_due.tzinfo else a.rectification_due.replace(tzinfo=timezone.utc)) < now)
+        pending_scrutiny = sum(
+            1 for a in apps
+            if getattr(a, "stage", "SCRUTINY") in ("SCRUTINY", None)
+            and a.status not in (ApplicationStatus.APPROVED, ApplicationStatus.REJECTED)
+        )
+        evc_pending = sum(
+            1 for a in apps
+            if getattr(a, "stage", None) == "EVC" or a.ai_recommendation == AIRecommendation.INSPECTION
+        )
+        ob_summary = obligation_service.get_summary(db, app_ids=app_ids)
+        overdue_obs = ob_summary.get("overdue_count", 0)
+        pending_apps = [a for a in apps if a.status not in (ApplicationStatus.APPROVED, ApplicationStatus.REJECTED)]
+        ageing_list = [pipeline_service.get_stage_ageing_days(a) for a in pending_apps]
+        avg_ageing = round(sum(ageing_list) / len(ageing_list), 1) if ageing_list else 0.0
         return DashboardStatsResponse(
             total_applications=len(apps),
             awaiting_review=by_status[ApplicationStatus.SUBMITTED] + by_status[ApplicationStatus.UNDER_REVIEW],
@@ -50,6 +66,10 @@ class DashboardService:
                 Verification.status.in_([VerificationStatus.PENDING, VerificationStatus.UNAVAILABLE])).count(),
             avg_processing_seconds_per_document=round(sum(times) / len(times), 2) if times else None,
             overdue_rectifications=overdue,
+            pending_scrutiny=pending_scrutiny,
+            evc_pending=evc_pending,
+            overdue_obligations=overdue_obs,
+            stage_ageing_avg_days=avg_ageing,
         )
 
     @staticmethod

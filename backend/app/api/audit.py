@@ -42,6 +42,7 @@ def get_system_audit_trail(db: Annotated[Session, Depends(get_db)], current_user
 
 
 @router.get("/verify-chain")
+@router.get("/verify")
 def verify_chain(db: Annotated[Session, Depends(get_db)], current_user: Annotated[User, Depends(require_official)]):
     """Recompute the hash chain to prove no audit entry was edited, deleted or inserted."""
     return audit_service.verify_chain(db)

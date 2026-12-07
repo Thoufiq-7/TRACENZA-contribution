@@ -27,14 +27,14 @@ TRACENZA explores a technology-assisted approach to these processes while retain
 
 ## Key Features
 
-- **Application Management:** Centralized application records and review workflows.
-- **Document Processing:** Document upload and information extraction workflows.
-- **Document Verification:** Checks for potential inconsistencies and document-related issues.
-- **Compliance Validation:** Rule-based evaluation of application information.
-- **Risk and Findings Dashboard:** Displays flagged applications, findings, and review information.
-- **Workflow Management:** Organizes application status transitions and review activities.
-- **Administrative Controls:** User management and administrative configuration.
-- **Verification Simulation:** Demonstrates verification workflows using simulated external sources.
+- **Application Management:** Centralized application records, reviewer assignments, and 4-stage pipeline workflows (`SCRUTINY` → `EVC` → `SAC_SHC` → `FINAL_REVIEW`).
+- **Deterministic APH Rule Engine:** `Decimal`-precision statutory norm checks (`rule_engine.py`, `compliance_service.py`) outputting Green/Amber/Red verdicts with calculation traces.
+- **Obligation & Deadline Tracking:** Time-bound deadline management (`deadlines.py`, `workflow.py`) and uniform compliance obligation sweeps (`obligation_service.py`).
+- **Dependency Radar Visualization:** Interactive `@xyflow/react` blocker graph inside the officer triage console alongside the pipeline SVG radar view.
+- **Document Processing & Forensics:** OCR extraction, custody watermarking (`custody_service.py`), tampering indicators, and YOLOv8n lab equipment inspection.
+- **Tamper-Evident Audit Ledger:** Append-only SHA-256 hash-chained ledger (`audit_service.py`) with 1-click integrity verification (`/api/audit/verify-chain`).
+- **Strict Blind Institution Portal:** Returns static receipt confirmations (`"Document Received & Secured"`) and end-to-end encrypted (`RSA-OAEP-2048` + `AES-256-GCM`) clarification notices.
+- **Administrative Controls & Simulation:** User/role management (`approver`, `supervisor`, `scrutiny`, `expert`, `admin`), configurable transitions, and simulated authority outage testing.
 
 ## System Architecture
 
@@ -124,7 +124,20 @@ npm run dev
 
 ### Backend Setup
 
-Follow the backend dependency, database, and environment configuration provided in the backend project files.
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Run the backend test suite:
+
+```bash
+cd backend
+python -m pytest
+```
 
 Do not use production credentials or commit secret environment variables to GitHub.
 

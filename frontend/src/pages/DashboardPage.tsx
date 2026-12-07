@@ -76,6 +76,10 @@ export const DashboardPage: React.FC = () => {
           <Stat label="Duplicate / re-used evidence" value={stats.duplicate_flags} hint="Across all institutions" icon={Copy} tone="text-amber-600" />
           <Stat label="Pending source checks" value={stats.pending_source_verifications} hint="Unavailable or pending; auto-retry" icon={Hourglass} tone="text-sky-600" />
           <Stat label="Avg processing / doc" value={stats.avg_processing_seconds_per_document != null ? `${stats.avg_processing_seconds_per_document}s` : '—'} hint={`${stats.total_documents_processed} documents processed`} icon={Timer} tone="text-indigo-600" />
+          <Stat label="Pending scrutiny" value={stats.pending_scrutiny ?? stats.awaiting_review} hint="Stage 1 initial verification" icon={Clock} tone="text-blue-600" />
+          <Stat label="EVC pending" value={stats.evc_pending ?? 0} hint="Inspection window active" icon={ShieldAlert} tone="text-indigo-600" />
+          <Stat label="Overdue obligations" value={stats.overdue_obligations ?? 0} hint="Expired leases, NOCs & undertakings" icon={AlertTriangle} tone="text-rose-600" />
+          <Stat label="Stage ageing (days)" value={stats.stage_ageing_avg_days ?? 0} hint="Mean time in active pipeline stage" icon={Timer} tone="text-slate-600" />
         </div>
       )}
 
