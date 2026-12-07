@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, ArrowRight } from 'lucide-react';
+import { Search, ArrowRight, Compass } from 'lucide-react';
 import { applicationsApi, triageApi } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { Application, TriageQueueItem } from '../types';
@@ -94,6 +94,7 @@ export const ApplicationsPage: React.FC = () => {
                 <th className="text-left px-4 py-3">Application</th>
                 <th className="text-left px-4 py-3">Institution</th>
                 <th className="text-left px-4 py-3">Status</th>
+                <th className="text-left px-4 py-3">Stage</th>
                 <th className="text-left px-4 py-3">Red · amber</th>
                 <th className="text-left px-4 py-3">AI advisory</th>
                 <th className="text-right px-4 py-3">Risk</th>
@@ -110,6 +111,11 @@ export const ApplicationsPage: React.FC = () => {
                   </td>
                   <td className="px-4 py-3 text-xs font-medium text-slate-800">{a.institution_name}</td>
                   <td className="px-4 py-3"><StatusPill status={a.status} /></td>
+                  <td className="px-4 py-3">
+                    <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-bold">
+                      {rag[a.id]?.stage || a.stage || 'SCRUTINY'}
+                    </span>
+                  </td>
                   <td className="px-4 py-3 text-xs">
                     {rag[a.id] ? (
                       <span className="flex gap-1.5">
@@ -130,8 +136,13 @@ export const ApplicationsPage: React.FC = () => {
                       <button type="button" disabled={assigningId === a.id} onClick={() => assign(a.id)} className="rounded-md border border-[#155a8a] px-2.5 py-1.5 text-xs font-semibold text-[#155a8a] disabled:opacity-50">{assigningId === a.id ? 'Saving…' : 'Save'}</button>
                     </div>
                   </td>}
-                  <td className="px-4 py-3 text-right">
-                    <Link to={`/applications/${a.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800">Review <ArrowRight className="w-3.5 h-3.5" /></Link>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-3">
+                      <Link to={`/applications/${a.id}?tab=radar`} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-900">
+                        <Compass className="w-3.5 h-3.5" /> Radar
+                      </Link>
+                      <Link to={`/applications/${a.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800">Review <ArrowRight className="w-3.5 h-3.5" /></Link>
+                    </div>
                   </td>
                 </tr>
               ))}

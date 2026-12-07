@@ -29,9 +29,36 @@ import type {
   PipelineView,
   PendencyOverview,
   RadarView,
+  ObligationItem,
 } from '../types';
 
-const api = axios.create({ baseURL: 'https://tracenza-api.onrender.com/api' });
+const getRawApiBase = (): string => {
+  if (typeof window !== 'undefined') {
+    const custom = localStorage.getItem('tracenza_api_url');
+    if (custom && custom.trim()) return custom.trim();
+  }
+  return ((import.meta.env.VITE_API_URL as string) || '').trim() || '/api';
+};
+
+export const getActiveApiUrl = (): string => getRawApiBase();
+
+export const setCustomApiUrl = (url?: string | null): void => {
+  if (typeof window !== 'undefined') {
+    if (url && url.trim()) {
+      localStorage.setItem('tracenza_api_url', url.trim());
+    } else {
+      localStorage.removeItem('tracenza_api_url');
+    }
+    window.location.reload();
+  }
+};
+
+const rawBase = getRawApiBase();
+const baseURL = rawBase.endsWith('/api') ? rawBase : (rawBase === '/api' ? '/api' : rawBase.replace(/\/+$/, '') + '/api');
+const api = axios.create({
+  baseURL,
+  timeout: 60000,
+});
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('aicte_token');
@@ -55,6 +82,10 @@ export const errorMessage = (err: any): string => {
   const detail = err?.response?.data?.detail;
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail)) return detail.map((d) => d.msg).join('; ');
+  if (err?.code === 'ECONNABORTED') return 'Request timed out (backend may be waking up from cold start — try again in a few seconds).';
+  if (err?.message === 'Network Error' || !err?.response) {
+    return `Cannot reach backend API at ${baseURL}. Verify your API URL and CORS settings.`;
+  }
   return err?.message || 'Request failed';
 };
 
@@ -73,7 +104,7 @@ export const authApi = {
 };
 
 export const applicationsApi = {
-  list: async (params?: { status?: string; category?: string; search?: string }): Promise<Application[]> =>
+  list: async (params?: { status?: string; stage?: string; category?: string; search?: string }): Promise<Application[]> =>
     (await api.get('/applications', { params })).data,
   reviewers: async (): Promise<{ id: string; full_name: string; role: string }[]> => (await api.get('/applications/reviewers')).data,
   assign: async (id: string, assigned_to: string | null, reason: string): Promise<Application> =>
@@ -104,6 +135,8 @@ export const triageApi = {
   bundle: async (id: string): Promise<TriageBundle> => (await api.get(`/triage/${id}`)).data,
   review: async (appId: string, findingId: string, decision: 'confirmed' | 'overridden', reason: string) =>
     (await api.post(`/triage/${appId}/findings/${findingId}/review`, { decision, reason })).data,
+  transitionStage: async (appId: string, stage: string, reason: string, committee_notes?: string) =>
+    (await api.post(`/triage/${appId}/stage`, { stage, reason, committee_notes })).data,
   graph: async (id: string): Promise<GraphView> => (await api.get(`/triage/${id}/graph`)).data,
 };
 
@@ -198,6 +231,21 @@ export const workflowApi = {
   list: async (): Promise<WorkflowTransitionItem[]> => (await api.get('/workflow/transitions')).data,
   configure: async (edge: { from_status: string; to_status: string; allowed_roles: string[]; is_active: boolean; change_reason: string }) =>
     (await api.put('/workflow/transitions', edge)).data as WorkflowTransitionItem,
+};
+
+export const obligationsApi = {
+  list: async (params?: { status?: string; obligation_type?: string }): Promise<ObligationItem[]> =>
+    (await api.get('/obligations', { params })).data,
+  summary: async (): Promise<{
+    total_obligations: number;
+    overdue_count: number;
+    upcoming_count: number;
+    compliant_count: number;
+    by_type: Record<string, number>;
+  }> => (await api.get('/obligations/summary')).data,
+  alerts: async () => (await api.get('/obligations/alerts')).data,
+  sweep: async () => (await api.post('/obligations/sweep')).data,
+  forApplication: async (appId: string): Promise<ObligationItem[]> => (await api.get(`/obligations/${appId}`)).data,
 };
 
 export const adminApi = {

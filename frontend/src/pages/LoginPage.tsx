@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Cpu, ShieldCheck, Building2, UserCog, Eye, LockKeyhole, Landmark } from 'lucide-react';
+import { Cpu, ShieldCheck, Building2, UserCog, Eye, LockKeyhole, Landmark, Globe, Link2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { authApi, errorMessage } from '../api/client';
+import { authApi, errorMessage, getActiveApiUrl, setCustomApiUrl } from '../api/client';
 import { Button } from '../components/ui';
 import { PwaInstallButton } from '../components/PwaInstallButton';
 
@@ -32,6 +32,13 @@ export const LoginPage: React.FC = () => {
   const [institution, setInstitution] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const activeApi = getActiveApiUrl();
+  const [showConfig, setShowConfig] = useState(false);
+  const [customUrlInput, setCustomUrlInput] = useState(activeApi === '/api' ? '' : activeApi);
+  const isRemoteWithoutApi = typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1' &&
+    activeApi === '/api';
 
   if (user) return <Navigate to="/" replace />;
 
@@ -96,6 +103,30 @@ export const LoginPage: React.FC = () => {
             ))}
           </div>
 
+          {isRemoteWithoutApi && (
+            <div className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+              <div className="flex items-center gap-2 mb-1 font-semibold text-amber-950">
+                <Globe className="w-4 h-4 text-amber-600" />
+                <span>Connect Backend API</span>
+              </div>
+              <p className="text-[11px] text-amber-800 mb-2.5 leading-relaxed">
+                Frontend is running remotely without a configured backend URL. Enter your API service URL to connect:
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  placeholder="https://your-api.onrender.com"
+                  value={customUrlInput}
+                  onChange={(e) => setCustomUrlInput(e.target.value)}
+                  className="input flex-1 text-xs py-1.5 bg-white"
+                />
+                <Button variant="primary" onClick={() => setCustomApiUrl(customUrlInput)} className="py-1.5 px-3">
+                  Connect
+                </Button>
+              </div>
+            </div>
+          )}
+
           <form
             className="space-y-4"
             onSubmit={(e) => {
@@ -118,6 +149,41 @@ export const LoginPage: React.FC = () => {
             </Button>
             {mode === 'register' && <p className="text-[11px] text-slate-500">AICTE staff accounts in this prototype are provisioned by an administrator.</p>}
           </form>
+
+          <div className="mt-5 pt-4 border-t border-slate-100">
+            <div className="flex items-center justify-between text-[11px] text-slate-500">
+              <span className="flex items-center gap-1.5 truncate">
+                <Link2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                API: <code className="text-slate-700 font-mono truncate">{activeApi}</code>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowConfig((v) => !v)}
+                className="text-[#124d7b] hover:underline font-medium shrink-0 ml-2 cursor-pointer"
+              >
+                {showConfig ? 'Hide' : 'Change'}
+              </button>
+            </div>
+            {showConfig && (
+              <div className="mt-2.5 flex gap-2">
+                <input
+                  type="url"
+                  placeholder="https://your-api.onrender.com"
+                  value={customUrlInput}
+                  onChange={(e) => setCustomUrlInput(e.target.value)}
+                  className="input flex-1 text-xs py-1.5"
+                />
+                <Button onClick={() => setCustomApiUrl(customUrlInput)} className="py-1.5 px-3 text-xs">
+                  Save
+                </Button>
+                {activeApi !== '/api' && (
+                  <Button onClick={() => setCustomApiUrl(null)} className="py-1.5 px-2.5 text-xs text-slate-600">
+                    Reset
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
         </section>
 
         <aside className="border-t border-slate-200 bg-[#f7f9fb] p-5 sm:p-8 lg:p-10 md:border-l md:border-t-0">

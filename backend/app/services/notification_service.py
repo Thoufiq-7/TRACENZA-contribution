@@ -83,12 +83,12 @@ class NotificationService:
         n = Notification(
             application_id=app.id, recipient_id=recipient.id, sender_id=sender.id,
             subject=f"Clarification requested for application {app.application_number}",
-            body="This request is end-to-end encrypted. Open it in the Validex portal to read it.",
+            body="This request is end-to-end encrypted. Open it in the Tracenza portal to read it.",
             items=[{"fingerprint": f.fingerprint, "rule_code": f.rule_code,
                     "doc_type": f.document.doc_type.value if f.document else None} for f in findings],
             encrypted_payload=envelope, payload_sha256=digest, channels=["in_app"], due_date=due,
         )
-        if send_email(recipient.email, n.subject, "You have a secure clarification request on the Validex portal."):
+        if send_email(recipient.email, n.subject, "You have a secure clarification request on the Tracenza portal."):
             n.channels = ["in_app", "email"]
         db.add(n)
         app.rectification_due = due

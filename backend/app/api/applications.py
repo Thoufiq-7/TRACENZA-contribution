@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import get_application_for_user, get_current_user, is_official, require_official, require_role
-from app.models.application import AIRecommendation, Application, ApplicationCategory, ApplicationStatus
+from app.models.application import AIRecommendation, Application, ApplicationCategory, ApplicationStatus, WorkflowStage
 from app.models.document import DocumentStatus
 from app.models.user import User, UserRole
 from app.schemas.application import (
@@ -50,6 +50,7 @@ def create_application(app_in: ApplicationCreate, current_user: Annotated[User, 
         institution_name=current_user.institution_name or current_user.full_name,
         permanent_id=app_in.permanent_id, requested_intake=app_in.requested_intake,
         category=app_in.category, academic_year=app_in.academic_year, status=ApplicationStatus.DRAFT,
+        stage=WorkflowStage.SCRUTINY.value,
         ai_recommendation=AIRecommendation.PENDING,
     )
     db.add(app)
@@ -63,8 +64,10 @@ def create_application(app_in: ApplicationCreate, current_user: Annotated[User, 
 @router.get("", response_model=list[ApplicationResponse] | list[PortalApplication])
 def list_applications(
     db: Annotated[Session, Depends(get_db)], current_user: Annotated[User, Depends(get_current_user)],
-    status: ApplicationStatus | None = Query(None), category: ApplicationCategory | None = Query(None),
+    status: ApplicationStatus | None = Query(None),
+    category: ApplicationCategory | None = Query(None),
     search: str | None = Query(None, max_length=100), skip: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
+    stage: Annotated[str | None, Query()] = None,
 ):
     query = db.query(Application)
     if current_user.role == UserRole.INSTITUTION:
@@ -77,6 +80,8 @@ def list_applications(
             query = query.filter(Application.status != ApplicationStatus.DRAFT)
     if status:
         query = query.filter(Application.status == status)
+    if stage:
+        query = query.filter(Application.stage == stage)
     if category:
         query = query.filter(Application.category == category)
     if search:
@@ -211,6 +216,8 @@ def record_decision(app_id: uuid.UUID, decision: ApplicationDecision, db: Annota
 
     old = app.status
     app.status = decision.status
+    if decision.status == ApplicationStatus.APPROVED:
+        app.stage = WorkflowStage.FINAL_REVIEW.value
     app.overall_verdict = notes or app.overall_verdict
     app.decided_by, app.decided_at = current_user.id, datetime.now(timezone.utc)
     db.commit()
@@ -237,6 +244,7 @@ def request_clarification(app_id: uuid.UUID, body: DeficiencyNoticeRequest, db: 
     notice = notification_service.issue_clarification(db, app, current_user, body.notes, body.due_days, body.finding_ids)
     old = app.status
     app.status = ApplicationStatus.DEFICIENCY_FOUND
+    app.stage = WorkflowStage.SAC_SHC.value
     app.decided_by, app.decided_at = current_user.id, datetime.now(timezone.utc)
     db.commit()
     audit_service.log_event(db=db, action="APPLICATION_DECISION", user_id=current_user.id, application_id=app.id,

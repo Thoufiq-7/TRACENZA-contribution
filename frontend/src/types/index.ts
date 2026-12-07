@@ -22,6 +22,8 @@ export type ApplicationStatus =
 
 export type ApplicationCategory = 'eoa' | 'new_institution' | 'change_intake' | 'closure' | 'other';
 
+export type WorkflowStage = 'SCRUTINY' | 'EVC' | 'SAC_SHC' | 'FINAL_REVIEW';
+
 export type AIRecommendation =
   | 'pending'
   | 'forward_for_approval'
@@ -47,6 +49,8 @@ export interface Application {
   category: ApplicationCategory;
   academic_year: string;
   status: ApplicationStatus;
+  stage?: WorkflowStage;
+  processing_stage?: string | null;
   risk_score: number;
   ai_recommendation?: AIRecommendation | null;
   ai_summary?: string | null;
@@ -211,6 +215,10 @@ export interface DashboardStats {
   pending_source_verifications: number;
   avg_processing_seconds_per_document: number | null;
   overdue_rectifications: number;
+  pending_scrutiny?: number;
+  evc_pending?: number;
+  overdue_obligations?: number;
+  stage_ageing_avg_days?: number;
 }
 
 export interface Metrics {
@@ -441,23 +449,57 @@ export interface TriageDocument {
   stored_sha256?: string | null;
 }
 
+export interface ObligationItem {
+  id: string;
+  application_id: string;
+  application_number: string;
+  institution_name: string;
+  permanent_id?: string | null;
+  obligation_type: string;
+  title: string;
+  description: string;
+  handbook_reference: string;
+  due_date: string;
+  days_remaining: number;
+  status: 'OVERDUE' | 'UPCOMING' | 'COMPLIANT';
+  urgency_rag: 'red' | 'amber' | 'green';
+  recipient_email: string;
+  recipient_phone: string;
+  alert_channels: string[];
+}
+
 export interface TriageBundle {
   application: Application;
+  stage?: WorkflowStage;
+  pipeline_state?: {
+    current_stage: WorkflowStage;
+    stage_ageing_days: number;
+    recommended_stage: WorkflowStage;
+    recommendation_reason: string;
+    factors: string[];
+  };
   rules: RuleOutcome[];
   findings: TriageFinding[];
   documents: TriageDocument[];
-  counts: { green_rules: number; amber: number; red: number; red_unreviewed: number };
+  obligations?: ObligationItem[];
+  counts: { green_rules: number; amber: number; red: number; red_unreviewed: number; overdue_obligations?: number };
   approval_blockers: string[];
   clarification_candidates: string[];
 }
 
 export interface TriageQueueItem {
   application: Application;
+  stage?: WorkflowStage;
+  stage_ageing_days?: number;
+  recommended_stage?: WorkflowStage;
+  recommendation_reason?: string;
   red: number;
   red_unreviewed: number;
   red_confirmed: number;
   amber: number;
   amber_institution: number;
+  blockers_count?: number;
+  blockers?: string[];
 }
 
 export interface CustodyReport {

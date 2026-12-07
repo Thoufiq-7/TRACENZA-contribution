@@ -12,6 +12,7 @@ celery = Celery(
         "app.tasks.document_tasks",
         "app.tasks.verification_tasks",
         "app.tasks.notification_tasks",
+        "app.tasks.obligation_tasks",
     ],
 )
 
@@ -29,6 +30,7 @@ celery.conf.update(
         "app.tasks.document_tasks.*": {"queue": "heavy"},          # OCR, forensics, YOLO
         "app.tasks.verification_tasks.*": {"queue": "light"},      # issuing-authority lookups
         "app.tasks.notification_tasks.*": {"queue": "light"},
+        "app.tasks.obligation_tasks.*": {"queue": "light"},
     },
     task_default_queue="default",
     beat_schedule={
@@ -40,6 +42,10 @@ celery.conf.update(
         "process-application-deadlines": {
             "task": "app.tasks.notification_tasks.process_application_deadlines",
             "schedule": 300.0,
+        },
+        "sweep-compliance-obligations": {
+            "task": "app.tasks.obligation_tasks.sweep_obligations_and_dispatch_alerts",
+            "schedule": 3600.0,
         },
     },
 )
