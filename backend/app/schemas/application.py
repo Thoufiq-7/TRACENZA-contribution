@@ -3,7 +3,7 @@
 from uuid import UUID
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
-from app.models.application import AIRecommendation, ApplicationCategory, ApplicationStatus
+from app.models.application import AIRecommendation, ApplicationCategory, ApplicationStatus, WorkflowStage
 from app.schemas.document import DocumentResponse
 from app.schemas.validation import ValidationResultResponse
 
@@ -22,9 +22,12 @@ class ApplicationDecision(BaseModel):
     verdict_notes: str | None = Field(default=None, max_length=1000)
 
 
-class ApplicationAssignmentUpdate(BaseModel):
-    assigned_to: UUID | None
-    reason: str = Field(min_length=5, max_length=1000)
+class ApplicationStageTransition(BaseModel):
+    """Officer stage transition request."""
+
+    stage: WorkflowStage
+    reason: str = Field(min_length=10, max_length=1000)
+    committee_notes: str | None = Field(default=None, max_length=1000)
 
 
 class DeficiencyNoticeRequest(BaseModel):
@@ -45,15 +48,14 @@ class ApplicationResponse(BaseModel):
     category: ApplicationCategory
     academic_year: str
     status: ApplicationStatus
+    stage: str = WorkflowStage.SCRUTINY.value
+    processing_stage: str | None = None
     risk_score: float
     ai_recommendation: AIRecommendation | None = None
     ai_summary: str | None = None
     ai_reviewed_at: datetime | None = None
     overall_verdict: str | None
     decided_at: datetime | None = None
-    assigned_reviewer_id: UUID | None = None
-    assigned_by: UUID | None = None
-    assigned_at: datetime | None = None
     rectification_due: datetime | None = None
     submitted_at: datetime
     updated_at: datetime

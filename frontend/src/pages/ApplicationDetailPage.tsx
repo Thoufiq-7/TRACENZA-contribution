@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft, Play, Gavel, Lock, Columns2, ShieldCheck, Network, Map as MapIcon, ScrollText, Bell, FileSearch, Hash,
-  ChevronDown, ChevronUp, ShieldAlert, Stamp, CheckCircle2, XCircle,
+  ChevronDown, ChevronUp, ShieldAlert, Stamp, CheckCircle2, XCircle, Compass,
 } from 'lucide-react';
 import { applicationsApi, auditApi, documentsApi, errorMessage, notificationsApi, triageApi, validationApi } from '../api/client';
 import type {
@@ -12,9 +12,9 @@ import {
   AIPill, AI_LABELS, AdvisoryNote, Button, Card, DOC_LABELS, Empty, EvidenceViewer, Modal, Pill, RagPill, Spinner, StatusPill, cx, fmtDate, fmtDay, ragDot,
 } from '../components/ui';
 import { DocumentReview } from '../components/DocumentReview';
-import { useAuth } from '../context/AuthContext';
+import { DependencyRadar } from '../components/radar/DependencyRadar';
 
-type Tab = 'review' | 'rules' | 'evidence' | 'graph' | 'spatial' | 'notices' | 'audit';
+type Tab = 'review' | 'radar' | 'rules' | 'evidence' | 'graph' | 'spatial' | 'notices' | 'audit';
 const APP_WIDE = '__application__';
 const RAG_ORDER: Record<string, number> = { red: 0, amber: 1, green: 2, not_applicable: 3 };
 const worst = (rags: (string | null | undefined)[]) => rags.filter(Boolean).sort((a, b) => RAG_ORDER[a!] - RAG_ORDER[b!])[0] || null;
@@ -22,11 +22,11 @@ const worst = (rags: (string | null | undefined)[]) => rags.filter(Boolean).sort
 /** Triage & Human Console (officers only): data from PostgreSQL, watermarked files from MinIO. */
 export const ApplicationDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
   const [bundle, setBundle] = useState<TriageBundle | null>(null);
   const [notices, setNotices] = useState<NotificationItem[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
-  const [tab, setTab] = useState<Tab>('review');
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<Tab>((searchParams.get('tab') as Tab) || 'review');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [deciding, setDeciding] = useState(false);
@@ -57,11 +57,11 @@ export const ApplicationDetailPage: React.FC = () => {
   if (!bundle) return <div className="flex justify-center p-16"><Spinner /></div>;
 
   const app = bundle.application;
-  const canIssueFinalDecision = user?.role === 'approver';
   const decided = app.status === 'approved' || app.status === 'rejected';
   const hasBoundary = bundle.documents.some((d) => d.doc_type === 'campus_boundary');
   const tabs: { key: Tab; label: string; icon: React.ElementType; show?: boolean }[] = [
     { key: 'review', label: 'Split-screen review', icon: Columns2 },
+    { key: 'radar', label: 'Dependency Radar', icon: Compass },
     { key: 'rules', label: `Handbook rules (${bundle.rules.length})`, icon: ShieldCheck },
     { key: 'evidence', label: 'Document evidence', icon: FileSearch },
     { key: 'graph', label: 'Collusion graph', icon: Network },
@@ -112,7 +112,7 @@ export const ApplicationDetailPage: React.FC = () => {
               <Button onClick={() => setClarifying(true)} disabled={bundle.clarification_candidates.length === 0} title="Send amber items to the institution, encrypted">
                 <Lock className="w-3.5 h-3.5" />Request clarification ({bundle.clarification_candidates.length})
               </Button>
-              {canIssueFinalDecision && <Button variant="primary" onClick={() => setDeciding(true)}><Gavel className="w-3.5 h-3.5" />Record final decision</Button>}
+              <Button variant="primary" onClick={() => setDeciding(true)}><Gavel className="w-3.5 h-3.5" />Record decision</Button>
             </div>
           )}
         </div>
@@ -128,6 +128,7 @@ export const ApplicationDetailPage: React.FC = () => {
       </div>
 
       {tab === 'review' && <SplitReview bundle={bundle} onReviewed={load} />}
+      {tab === 'radar' && <DependencyRadar bundle={bundle} />}
       {tab === 'rules' && <RulesTable rules={bundle.rules} />}
       {tab === 'evidence' && <DocumentReview documents={(app.documents || [])} isOfficial />}
       {tab === 'graph' && <GraphPanel appId={app.id} />}
@@ -363,8 +364,7 @@ const ReviewControls: React.FC<{ f: TriageFinding; appId: string; onReviewed: ()
 
 const RulesTable: React.FC<{ rules: RuleOutcome[] }> = ({ rules }) => (
   <Card title="Deterministic rule engine — AICTE Approval Process Handbook bounds (no generative AI)">
-    <div className="overflow-x-auto" role="region" aria-label="Compliance findings table" tabIndex={0}>
-    <table className="w-full min-w-[540px] text-xs">
+    <table className="w-full text-xs">
       <thead><tr className="text-left text-slate-500 border-b border-slate-100"><th className="py-2">Rule</th><th>RAG</th><th>Expected</th><th>Found</th><th>Calculation</th></tr></thead>
       <tbody>
         {[...rules].sort((a, b) => RAG_ORDER[a.rag] - RAG_ORDER[b.rag]).map((r) => (
@@ -382,7 +382,6 @@ const RulesTable: React.FC<{ rules: RuleOutcome[] }> = ({ rules }) => (
         ))}
       </tbody>
     </table>
-    </div>
   </Card>
 );
 
@@ -494,7 +493,7 @@ const SpatialPanel: React.FC<{ docs: TriageDocument[] }> = ({ docs }) => {
             {i.evidence && <p className="text-[11px] text-slate-600 mt-1">{i.evidence}</p>}
           </div>
         ))}
-        <p className="text-[10px] text-slate-400">Observed footprints come from a pluggable GIS provider (simulated unless an approved provider is configured). This compares vector footprints, not satellite imagery.</p>
+        <p className="text-[10px] text-slate-400">Observed footprints come from a pluggable GIS provider (simulated in the demo; OpenStreetMap Overpass optional). This compares vector footprints, not satellite imagery.</p>
       </div>
     </div>
   );
